@@ -70,6 +70,7 @@ request, and lets it be dropped cleanly if upstream accepts an equivalent fix.
 | --- | --- | --- |
 | Sweep staged bodies no entry claims at iOS relaunch | `v11.0.1-sm.1` | A kill between staging a chunked upload's body and committing its entry left a full-size file in the app's container that nothing would ever reclaim. |
 | Android: socket timeouts a slow link survives; foreground quota denial covered | `v11.0.1-sm.2` | OkHttp's 10 s read timeout failed every part of a large upload on a throttled link, and each part restarted forever. Those retries then used up Android 15's daily `dataSync` foreground allowance. |
+| At most 2 transfers at a time; a background run with no network hands back to WorkManager after 30 s; S3 `RequestTimeout` retried | `v11.0.1-sm.3` | Dashpivot Mobile carried these as a patch-package patch on `v11.0.1-sm.2`. A 400 with `<Code>RequestTimeout</Code>` is transient, so Android and iOS retry it. |
 
 # Installation
 

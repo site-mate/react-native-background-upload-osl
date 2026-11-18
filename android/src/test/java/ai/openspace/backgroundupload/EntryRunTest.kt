@@ -24,6 +24,7 @@ internal class FakeHost(var clock: Long = 10_000L) : TransferHost {
   var onSleep: () -> Unit = {}
   var network = ArrayDeque<Connectivity>()
   var timeout = false
+  var foreground = true
   var foregroundError: Throwable? = null
   var setForeground: (suspend () -> Unit)? = null
   /** The wifiOnly value of every connectivity check, in order. */
@@ -69,6 +70,8 @@ internal class FakeHost(var clock: Long = 10_000L) : TransferHost {
   }
 
   override fun stoppedByTimeout() = timeout
+
+  override fun inForeground() = foreground
 }
 
 class EntryRunTest {
@@ -430,6 +433,28 @@ class EntryRunTest {
     host.network = ArrayDeque(listOf(Connectivity.NoWifi, Connectivity.NoInternet))
     run()
     assertEquals(listOf(EntryRun.CONNECTIVITY_POLL_MS, EntryRun.CONNECTIVITY_POLL_MS), host.sleeps)
+    assertEquals(EntryState.COMPLETED, store.load("e1")!!.state)
+  }
+
+  @Test
+  fun `a background run with no network hands the entry back to WorkManager after 30 s`() {
+    controller.enqueue(parsed())
+    host.foreground = false
+    host.network = ArrayDeque(List(5) { Connectivity.NoInternet })
+    run()
+    assertEquals(List(3) { EntryRun.CONNECTIVITY_POLL_MS }, host.sleeps)
+    assertEquals(listOf("e1" to host.clock + EntryRun.BACKGROUND_NETWORK_WAIT_MS), scheduler.wakes)
+    assertEquals(EntryState.QUEUED, store.load("e1")!!.state)
+    assertEquals(emptyList<TransferRequest>(), host.requests)
+  }
+
+  @Test
+  fun `a foreground run with no network keeps polling past 30 s`() {
+    controller.enqueue(parsed())
+    host.network = ArrayDeque(List(5) { Connectivity.NoInternet })
+    respond(200)
+    run()
+    assertEquals(List(5) { EntryRun.CONNECTIVITY_POLL_MS }, host.sleeps)
     assertEquals(EntryState.COMPLETED, store.load("e1")!!.state)
   }
 

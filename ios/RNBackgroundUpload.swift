@@ -408,7 +408,7 @@ private final class SessionTransport: Transport {
     config.isDiscretionary = false
     // The limit on transfers to one host at a time. Every part of a chunked
     // upload has its task, so this is what paces the parts.
-    config.httpMaximumConnectionsPerHost = 4
+    config.httpMaximumConnectionsPerHost = 2
     config.waitsForConnectivity = true
     config.allowsCellularAccess = !wifiOnly
     config.allowsConstrainedNetworkAccess = !wifiOnly

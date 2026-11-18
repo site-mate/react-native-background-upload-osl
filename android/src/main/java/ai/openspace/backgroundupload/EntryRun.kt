@@ -61,6 +61,8 @@ internal class EntryRun(
     /** The poll while the network is unusable (offline, or waiting for wifi). */
     const val CONNECTIVITY_POLL_MS = 10_000L
 
+    const val BACKGROUND_NETWORK_WAIT_MS = 30_000L
+
     /** The poll while a short backoff remainder runs out before the run starts. */
     private const val WAIT_POLL_MS = 10_000L
 
@@ -225,12 +227,16 @@ internal class EntryRun(
    * poll, so a setWifiOnly() toggle reaches an entry that follows it.
    */
   suspend fun waitForNetwork() {
+    val since = host.now()
     while (true) {
       val s = ops.settings()
       val entry = ops.latest(entryId, generation)
       if (s.isPaused(entry.key)) throw PausedException()
       if (RetryClassifier.isExpired(host.now(), entry.expiresAt)) throw ExpiredException()
       if (host.connectivity(s.wifiOnlyFor(entry)) == Connectivity.Ok) return
+      if (!host.inForeground() && host.now() - since >= BACKGROUND_NETWORK_WAIT_MS) {
+        throw BackoffException(RetryClassifier.nextAttemptAt(host.now(), BACKGROUND_NETWORK_WAIT_MS, entry.expiresAt), entry.backoffStreak)
+      }
       host.sleep(CONNECTIVITY_POLL_MS)
     }
   }

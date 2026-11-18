@@ -1,5 +1,6 @@
 package ai.openspace.backgroundupload
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import androidx.work.CoroutineWorker
@@ -110,6 +111,12 @@ open class EntryWorker(protected val context: Context, params: WorkerParameters)
     override fun attempt(event: AttemptEvent) = EventReporter.attempt(event)
 
     override fun stoppedByTimeout() = stopReason == WorkInfo.STOP_REASON_TIMEOUT
+
+    override fun inForeground(): Boolean {
+      val info = ActivityManager.RunningAppProcessInfo()
+      ActivityManager.getMyMemoryState(info)
+      return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
   }
 
   // MARK: - notification

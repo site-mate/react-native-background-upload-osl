@@ -21,11 +21,11 @@ private const val SOCKET_TIMEOUT = 10L
 private val SOCKET_TIMEOUT_UNIT = TimeUnit.MINUTES
 
 // The number of requests transmitting at one time across ALL uploads, chunked
-// parts included. This is the design's library-wide cap of 4. Every request,
+// parts included. This is the library-wide cap of 2. Every request,
 // a simple upload or a chunked part, must pass this semaphore. Thus on
 // Android the cap is hard. A semaphore controls this, not OkHttp's connection
 // limits, because those limits add a delay between requests.
-internal const val MAX_TRANSFER_CONCURRENCY = 4
+internal const val MAX_TRANSFER_CONCURRENCY = 2
 internal val transferSemaphore = Semaphore(MAX_TRANSFER_CONCURRENCY)
 
 // Use Okhttp as it provides the most standard behaviors even though it's not coroutine friendly

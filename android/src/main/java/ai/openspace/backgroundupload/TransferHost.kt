@@ -31,4 +31,6 @@ internal interface TransferHost {
 
   /** Whether the system stopped this run at its time limit (JobScheduler, about 10 minutes). */
   fun stoppedByTimeout(): Boolean
+
+  fun inForeground(): Boolean
 }

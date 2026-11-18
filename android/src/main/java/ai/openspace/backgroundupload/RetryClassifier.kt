@@ -48,6 +48,7 @@ object RetryClassifier {
     UploadOutcome.isAccepted(code, body, accept) -> Verdict.Accepted
     code == 401 || code == 403 -> Verdict.Auth
     code == 408 || code == 429 || code in 500..599 -> Verdict.Transient
+    code == 400 && body?.contains("<Code>RequestTimeout</Code>") == true -> Verdict.Transient
     code in 400..499 && code in exempt -> Verdict.Transient
     else -> Verdict.Terminal("http", "HTTP $code")
   }

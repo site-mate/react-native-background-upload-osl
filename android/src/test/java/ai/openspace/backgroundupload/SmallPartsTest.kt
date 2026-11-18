@@ -161,16 +161,16 @@ class SchedulerTest {
 
 class TransferSemaphoreTest {
   @Test
-  fun `the global cap is 4 and a fifth request waits`() = runBlocking {
-    assertEquals(4, MAX_TRANSFER_CONCURRENCY)
-    repeat(4) { transferSemaphore.acquire() }
+  fun `the global cap is 2 and a third request waits`() = runBlocking {
+    assertEquals(2, MAX_TRANSFER_CONCURRENCY)
+    repeat(2) { transferSemaphore.acquire() }
     try {
-      assertFalse(transferSemaphore.tryAcquire()) // no fifth permit
+      assertFalse(transferSemaphore.tryAcquire()) // no third permit
       transferSemaphore.release()
       assertTrue(transferSemaphore.tryAcquire()) // one freed, one taken
     } finally {
-      repeat(4) { transferSemaphore.release() }
+      repeat(2) { transferSemaphore.release() }
     }
-    assertEquals(4, transferSemaphore.availablePermits)
+    assertEquals(2, transferSemaphore.availablePermits)
   }
 }
