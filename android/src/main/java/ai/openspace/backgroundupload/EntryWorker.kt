@@ -87,8 +87,8 @@ open class EntryWorker(protected val context: Context, params: WorkerParameters)
     }
 
     override suspend fun foreground(entry: QueueEntry) {
-      showsNotification = entry.descriptor?.noNotification == false
-      startForeground()
+      showsNotification = false
+      if (entry.descriptor?.noNotification == false) startForeground()
     }
 
     override fun progressStarted(id: String, total: Long, sent: Long) {
@@ -128,10 +128,11 @@ open class EntryWorker(protected val context: Context, params: WorkerParameters)
   // [EntryRun.releaseAfterTimeout]). Any other failure is logged and the run
   // goes on.
   private suspend fun startForeground() {
-    if (!showsNotification) return
     enterForeground {
       ensureNotificationChannel(notificationManager, config)
       setForeground(getForegroundInfo())
+      // Only WorkManager removes the notification, and only for a run it holds in the foreground.
+      showsNotification = true
     }
   }
 
