@@ -266,8 +266,7 @@ export const createFakeNative = (
   // The pause model: the whole-queue gate and the paused-keys set.
   let pausedAll = false;
   const pausedKeys = new Set<string>();
-  const isPaused = (key: string): boolean =>
-    pausedAll || pausedKeys.has(key);
+  const isPaused = (key: string): boolean => pausedAll || pausedKeys.has(key);
   const failures = new Map<FailableMethod, Error[]>();
   const ackWaiters = new Map<string, () => void>();
 
@@ -579,7 +578,7 @@ export const createFakeNative = (
     },
 
     listenerCount: (event) =>
-      ({ state, progress, attempt, settled, notification }[event].count()),
+      ({ state, progress, attempt, settled, notification })[event].count(),
 
     buildSettled,
     settle,

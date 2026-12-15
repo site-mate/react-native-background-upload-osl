@@ -2,12 +2,7 @@ import type { EventSubscription } from 'react-native';
 
 /** Any JSON value, as parsed from what native stores. */
 export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | Json[]
-  | { [k: string]: Json };
+  string | number | boolean | null | Json[] | { [k: string]: Json };
 
 /**
  * The `vars` of a definition: any JSON-serializable object, or null. Native
@@ -29,12 +24,7 @@ export type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'GET';
  * `response` parser could not run. `unknown` covers a parser throw.
  */
 export type ErrorKind =
-  | 'http'
-  | 'network'
-  | 'file'
-  | 'expired'
-  | 'truncated'
-  | 'unknown';
+  'http' | 'network' | 'file' | 'expired' | 'truncated' | 'unknown';
 
 /** `user` for an explicit `cancel()`. `system` for an OS-initiated stop. */
 export type CancelReason = 'user' | 'system';
@@ -51,8 +41,7 @@ export type AcceptRule = { status: number; bodyIncludes?: string };
  * the file into its own directory at `mutate()`.
  */
 export type FormPart = { name: string; contentType: string } & (
-  | { string: string }
-  | { path: string; fileName?: string }
+  { string: string } | { path: string; fileName?: string }
 );
 
 /**
@@ -271,8 +260,7 @@ export type DefinitionWithoutResponse<V extends Vars> = DefinitionBase<V> & {
  * annotated with another type does not compile.
  */
 export type Definition<V extends Vars, T> =
-  | DefinitionWithResponse<V, T>
-  | DefinitionWithoutResponse<V>;
+  DefinitionWithResponse<V, T> | DefinitionWithoutResponse<V>;
 
 /**
  * What `define()` returns. `mutate()` resolves when native has persisted the
@@ -297,10 +285,9 @@ export interface Define {
   <V extends Vars = null, T = RawResponse>(
     definition: DefinitionWithResponse<V, T>,
   ): Defined<V, T>;
-  <V extends Vars = null>(definition: DefinitionWithoutResponse<V>): Defined<
-    V,
-    RawResponse
-  >;
+  <V extends Vars = null>(
+    definition: DefinitionWithoutResponse<V>,
+  ): Defined<V, RawResponse>;
 }
 
 /**

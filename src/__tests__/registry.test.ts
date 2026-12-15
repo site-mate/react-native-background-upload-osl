@@ -283,7 +283,10 @@ describe('mutate', () => {
 
     it('accepts a class instance and sends its fields without its methods', async () => {
       class Point {
-        constructor(public x: number, public y: number) {}
+        constructor(
+          public x: number,
+          public y: number,
+        ) {}
         norm() {
           return Math.hypot(this.x, this.y);
         }

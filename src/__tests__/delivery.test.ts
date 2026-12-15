@@ -520,7 +520,11 @@ describe('completed', () => {
     emit(completed({ vars: { n: 42 } }));
     await flush();
     expect(response).toHaveBeenCalledWith({ ok: true }, { n: 42 });
-    expect(onSuccess).toHaveBeenCalledWith('true:42', { n: 42 }, expect.anything());
+    expect(onSuccess).toHaveBeenCalledWith(
+      'true:42',
+      { n: 42 },
+      expect.anything(),
+    );
   });
 
   it('gives the parser undefined when the body is absent or empty', async () => {
