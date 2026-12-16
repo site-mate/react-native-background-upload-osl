@@ -11,7 +11,7 @@ internal interface TransferHost {
 
   suspend fun sleep(ms: Long)
 
-  /** One request through the library-wide cap of 4. Throws on a transport failure. */
+  /** One request through the library-wide cap of 3. Throws on a transport failure. */
   suspend fun send(request: TransferRequest, onProgress: (Long) -> Unit): UploadResponse
 
   /** The network state for the queue's wifi-only setting. The notification shows it. */
@@ -31,4 +31,6 @@ internal interface TransferHost {
 
   /** Whether the system stopped this run at its time limit (JobScheduler, about 10 minutes). */
   fun stoppedByTimeout(): Boolean
+
+  fun inForeground(): Boolean
 }
