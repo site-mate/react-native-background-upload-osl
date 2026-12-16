@@ -183,9 +183,9 @@ describe('configure', () => {
   });
 
   it('rejects a non-positive maxVarsBytes and keeps it on the JS side', () => {
-    expect(() =>
-      createUploadClient().configure({ maxVarsBytes: 0 }),
-    ).toThrow(/maxVarsBytes must be a positive number, got 0/);
+    expect(() => createUploadClient().configure({ maxVarsBytes: 0 })).toThrow(
+      /maxVarsBytes must be a positive number, got 0/,
+    );
     expect(() =>
       createUploadClient().configure({ maxVarsBytes: Infinity }),
     ).toThrow(/maxVarsBytes/);
@@ -319,8 +319,18 @@ describe('takeDiagnostics', () => {
   it('returns the native records', async () => {
     const client = createUploadClient();
     const records = [
-      { at: 1, level: 'error', message: 'run failed', error: 'java.io.IOException: disk full' },
-      { at: 2, level: 'info', message: 'boot sweep restarted queued entries', data: { entries: 3 } },
+      {
+        at: 1,
+        level: 'error',
+        message: 'run failed',
+        error: 'java.io.IOException: disk full',
+      },
+      {
+        at: 2,
+        level: 'info',
+        message: 'boot sweep restarted queued entries',
+        data: { entries: 3 },
+      },
     ];
     native.takeDiagnostics.mockResolvedValueOnce(records);
     await expect(client.takeDiagnostics()).resolves.toEqual(records);
@@ -597,7 +607,10 @@ describe('end to end', () => {
     const order: string[] = [];
     const create = client.define({
       key: 'item.create',
-      request: ({ n }: { n: number }) => ({ url: `https://x/${n}`, data: { n } }),
+      request: ({ n }: { n: number }) => ({
+        url: `https://x/${n}`,
+        data: { n },
+      }),
       onError: (_error, _vars, meta) => {
         order.push(`handler ${meta.id}`);
       },

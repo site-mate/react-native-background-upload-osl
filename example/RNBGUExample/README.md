@@ -34,11 +34,11 @@ The request kinds, the listeners, and `configure()` are in
 
 3. Set the "Server" field on the screen, then press "Ping server":
 
-   | Where the app runs | Server field |
-   | --- | --- |
-   | Android emulator or USB device | `http://localhost:3000`, after `adb reverse tcp:3000 tcp:3000` |
-   | iOS simulator | `http://localhost:3000` |
-   | iOS device | `http://<mac-name>.local:3000`, or a LAN address the server printed |
+   | Where the app runs             | Server field                                                        |
+   | ------------------------------ | ------------------------------------------------------------------- |
+   | Android emulator or USB device | `http://localhost:3000`, after `adb reverse tcp:3000 tcp:3000`      |
+   | iOS simulator                  | `http://localhost:3000`                                             |
+   | iOS device                     | `http://<mac-name>.local:3000`, or a LAN address the server printed |
 
    Android permits cleartext HTTP in debug builds only. iOS asks for
    local network access the first time: allow it.
@@ -57,19 +57,19 @@ The first path segment selects what the server does. The app puts the mode you
 select into every new request path. Counters are per full path, and the app
 makes a new path for each request.
 
-| Mode | Answer |
-| --- | --- |
-| `ok` | 200 |
-| `flaky` | 503 for the first 2 hits of the path, then 200 |
-| `auth` | 401 unless `Authorization` is `AUTH_TOKEN` |
-| `auth-once` | 401 for the first hit of the path, then 200 |
-| `auth-slow` | waits `SLOW_AUTH_MS`, then answers like `auth` |
-| `bad` | 400 |
-| `gone` | 404 |
-| `conflict` | 409 with `Upload already completed` in the body |
-| `down` | 503, always |
-| `slow` | waits `SLOW_MS`, then 200 |
-| `big` | 200 with a body over 1 MB |
+| Mode        | Answer                                          |
+| ----------- | ----------------------------------------------- |
+| `ok`        | 200                                             |
+| `flaky`     | 503 for the first 2 hits of the path, then 200  |
+| `auth`      | 401 unless `Authorization` is `AUTH_TOKEN`      |
+| `auth-once` | 401 for the first hit of the path, then 200     |
+| `auth-slow` | waits `SLOW_AUTH_MS`, then answers like `auth`  |
+| `bad`       | 400                                             |
+| `gone`      | 404                                             |
+| `conflict`  | 409 with `Upload already completed` in the body |
+| `down`      | 503, always                                     |
+| `slow`      | waits `SLOW_MS`, then 200                       |
+| `big`       | 200 with a body over 1 MB                       |
 
 For a request with a `Content-Range` header (a chunked part), the server
 writes the bytes at their offset into `example/server/received/`. It prints

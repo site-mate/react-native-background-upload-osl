@@ -3,11 +3,10 @@
 // error it expects goes away.
 import type { Meta, OutcomeError, RawResponse, UploadClient } from '../types';
 
-type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B
-  ? 1
-  : 2
-  ? true
-  : false;
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
 const expectType = <Expected>(_actual: Expected): void => {};
 const assertEqual = <A, B>(
   _proof: Equal<A, B> extends true ? true : never,

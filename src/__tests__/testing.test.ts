@@ -132,10 +132,9 @@ describe('queue controls', () => {
   describe('key-scoped pause', () => {
     const states = (fake: ReturnType<typeof createFakeNative>) =>
       Object.fromEntries(
-        fake.getRequests().map((r) => [
-          (r as RequestRow).id,
-          (r as RequestRow).state,
-        ]),
+        fake
+          .getRequests()
+          .map((r) => [(r as RequestRow).id, (r as RequestRow).state]),
       );
 
     const twoKeys = async () => {
@@ -254,7 +253,11 @@ describe('queue controls', () => {
 describe('takeDiagnostics', () => {
   it('returns seeded records once, then an empty list', async () => {
     const fake = createFakeNative();
-    const record = { at: 1, level: 'warn' as const, message: 'foreground start failed' };
+    const record = {
+      at: 1,
+      level: 'warn' as const,
+      message: 'foreground start failed',
+    };
     fake.seedDiagnostics([record]);
     await expect(fake.takeDiagnostics()).resolves.toEqual([record]);
     await expect(fake.takeDiagnostics()).resolves.toEqual([]);
