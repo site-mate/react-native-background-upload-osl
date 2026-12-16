@@ -1,5 +1,6 @@
 package ai.openspace.backgroundupload
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.Context
 import androidx.work.CoroutineWorker
@@ -87,8 +88,8 @@ open class EntryWorker(protected val context: Context, params: WorkerParameters)
     }
 
     override suspend fun foreground(entry: QueueEntry) {
-      showsNotification = entry.descriptor?.noNotification == false
-      startForeground()
+      showsNotification = false
+      if (entry.descriptor?.noNotification == false) startForeground()
     }
 
     override fun progressStarted(id: String, total: Long, sent: Long) {
@@ -111,6 +112,12 @@ open class EntryWorker(protected val context: Context, params: WorkerParameters)
     override fun attempt(event: AttemptEvent) = EventReporter.attempt(event)
 
     override fun stoppedByTimeout() = stopReason == WorkInfo.STOP_REASON_TIMEOUT
+
+    override fun inForeground(): Boolean {
+      val info = ActivityManager.RunningAppProcessInfo()
+      ActivityManager.getMyMemoryState(info)
+      return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
   }
 
   // MARK: - notification
@@ -122,10 +129,11 @@ open class EntryWorker(protected val context: Context, params: WorkerParameters)
   // [EntryRun.releaseAfterTimeout]). Any other failure is logged and the run
   // goes on.
   private suspend fun startForeground() {
-    if (!showsNotification) return
     enterForeground {
       ensureNotificationChannel(notificationManager, config)
       setForeground(getForegroundInfo())
+      // Only WorkManager removes the notification, and only for a run it holds in the foreground.
+      showsNotification = true
     }
   }
 

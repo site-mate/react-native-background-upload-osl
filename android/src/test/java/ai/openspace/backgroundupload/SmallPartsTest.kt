@@ -166,10 +166,10 @@ class SchedulerTest {
 
 class TransferGateTest {
   @Test
-  fun `the global cap is 4, with 1 slot kept for high priority`() {
-    assertEquals(4, MAX_TRANSFER_CONCURRENCY)
+  fun `the global cap is 3, with 1 slot kept for high priority`() {
+    assertEquals(3, MAX_TRANSFER_CONCURRENCY)
     assertEquals(1, HIGH_PRIORITY_RESERVED)
-    assertEquals(4, transferGate.availableSlots)
+    assertEquals(3, transferGate.availableSlots)
   }
 
   @Test

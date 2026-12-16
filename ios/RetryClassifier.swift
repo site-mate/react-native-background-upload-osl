@@ -48,6 +48,7 @@ enum RetryClassifier {
     switch code {
     case 401, 403: return .auth
     case 408, 429, 500...599: return .transient
+    case 400 where i.body?.contains("<Code>RequestTimeout</Code>") == true: return .transient
     case 400...499: return i.policy.exempt.contains(code) ? .transient : .terminalHttp
     // 1xx and 3xx the session did not follow. The answer will not change.
     default: return .terminalHttp
