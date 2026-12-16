@@ -4,7 +4,7 @@
 
 **Goal:** Make upload outcomes impossible to lose and impossible to misread — a native, durable event journal with acknowledgment, a query API for live uploads, correct success/error classification (`completed` = accepted statuses only), distinguishable cancel reasons, and iOS background-relaunch handling (v8.0.0, breaking changes coordinated with Diana).
 
-**Architecture:** Terminal events (completed/error/cancelled) are written to a native on-disk journal *before* being emitted to JS, and deleted only when JS acknowledges them; delivery becomes at-least-once instead of at-most-once. A `getAllUploads()` query enumerates live uploads (WorkManager work on Android, session tasks on iOS) so consumers can reconcile on boot instead of guessing. Outcomes are classified natively (2xx/`acceptStatus` → completed; other HTTP → typed error with the response attached) instead of pushing success determination onto every consumer. The event API keeps its names, but semantics are corrected where the old ones were wrong — Diana adopts in one coordinated bump.
+**Architecture:** Terminal events (completed/error/cancelled) are written to a native on-disk journal _before_ being emitted to JS, and deleted only when JS acknowledges them; delivery becomes at-least-once instead of at-most-once. A `getAllUploads()` query enumerates live uploads (WorkManager work on Android, session tasks on iOS) so consumers can reconcile on boot instead of guessing. Outcomes are classified natively (2xx/`acceptStatus` → completed; other HTTP → typed error with the response attached) instead of pushing success determination onto every consumer. The event API keeps its names, but semantics are corrected where the old ones were wrong — Diana adopts in one coordinated bump.
 
 **Tech Stack:** Kotlin (WorkManager 2.8.1, OkHttp 4.10, Gson 2.8.9 — all existing deps), Objective-C (background NSURLSession), TypeScript. Tests: JUnit 4 (plain JVM) for Android journal logic, Jest for the JS surface, on-device checklist via the example app + `example/server`.
 
@@ -34,6 +34,7 @@
 **Files:** none (decision task).
 
 **Interfaces:**
+
 - Produces: a go/no-go decision recorded at the top of this plan. "GO (build)" → execute Tasks 1–11 as written. "WRAP" → stop; the native tasks are re-planned as a wrapper (JS contract in Task 9 is unchanged).
 
 - [x] **Step 1: Read the source-verification report**
@@ -54,11 +55,13 @@ Decision: BUILD — 2026-07-22 — kesha-antonov Android uploads don't survive p
 ### Task 1: Android `EventJournal` (durable terminal-event store)
 
 **Files:**
+
 - Create: `android/src/main/java/com/vydia/RNUploader/EventJournal.kt`
 - Modify: `android/build.gradle` (test dependency)
 - Test: `android/src/test/java/com/vydia/RNUploader/EventJournalTest.kt`
 
 **Interfaces:**
+
 - Consumes: nothing (pure Kotlin + Gson + java.io; no Android runtime classes → plain JVM tests).
 - Produces: `EventJournal.get(context: Context): EventJournal`, `Entry` data class, `append(entry)`, `unacknowledged(): List<Entry>`, `ack(eventIds: List<String>)`. Constructor `EventJournal(dir: File)` is public for tests. `EventJournal.MAX_BODY_BYTES = 64 * 1024`.
 
@@ -162,6 +165,7 @@ Expected: FAIL — `Unresolved reference: EventJournal` (compilation error).
 > **Review addendum (2026-07-23):** during review we hardened the journal beyond the
 > original block below. The committed `EventJournal.kt` is authoritative; deltas from the
 > code shown here:
+>
 > 1. Constructor takes `maxEntries: Int = MAX_ENTRIES` (`MAX_ENTRIES = 1000`); `append`
 >    calls `pruneToMax()` which drops the oldest `.json` files (by `lastModified`) beyond
 >    the cap — a runaway guard for a broken/unadopted ack loop.
@@ -170,7 +174,7 @@ Expected: FAIL — `Unresolved reference: EventJournal` (compilation error).
 >    it would be misclassified as a retryable error and re-run a completed upload.
 > 3. `Entry` includes a `toWritableMap()` member (originally listed under Task 2) and an
 >    `errorKind` field.
-> Two extra tests cover the cap and the non-throwing guarantee (8 tests total).
+>    Two extra tests cover the cap and the non-throwing guarantee (8 tests total).
 
 - [ ] **Step 4: Implement `EventJournal`**
 
@@ -272,12 +276,14 @@ git commit -m "feat(android): durable terminal-event journal with ack"
 ### Task 2: Journal wiring in `UploadWorker` + module `getUnacknowledgedEvents`/`ackEvents`
 
 **Files:**
+
 - Modify: `android/src/main/java/com/vydia/RNUploader/UploadWorker.kt:153-171`
 - Modify: `android/src/main/java/com/vydia/RNUploader/UploaderModule.kt`
 - Modify: `android/src/main/java/com/vydia/RNUploader/EventReporter.kt`
 - Modify: `android/src/main/java/com/vydia/RNUploader/Upload.kt` (acceptStatus option)
 
 **Interfaces:**
+
 - Consumes: `EventJournal` from Task 1.
 - Produces: React methods `getUnacknowledgedEvents(promise)` and `ackEvents(eventIds: ReadableArray, promise)`; `Upload.acceptStatus: List<Int>` option; outcome classification (`completed` = 2xx/acceptStatus, otherwise `error` with `errorKind`); `EventReporter.cancelled(uploadId, reason: String)`, `EventReporter.error(uploadId, error, kind)`, `EventReporter.httpError(uploadId, response)`; journal entries written before every terminal emit. Task 3 depends on the `reason` parameter.
 
@@ -496,11 +502,13 @@ git commit -m "feat(android): journal terminal events; expose get/ack; cancel re
 ### Task 3: Android cancel intent, notification defaults + auto channel, remove `stopAllUploads`
 
 **Files:**
+
 - Modify: `android/src/main/java/com/vydia/RNUploader/UploaderModule.kt:83-109`
 - Modify: `android/src/main/java/com/vydia/RNUploader/Upload.kt` (notification fields get defaults)
 - Modify: `android/src/main/java/com/vydia/RNUploader/UploadWorker.kt` (ensure channel)
 
 **Interfaces:**
+
 - Consumes: `UserCancellations.mark(id)` from Task 2.
 - Produces: `cancelUpload` marks user intent before cancelling; `stopAllUploads` deleted (never exposed in JS, no consumers — YAGNI); all five `notification*` options become optional with defaults; the library creates its notification channel itself (breaking: consumers no longer need notifee/channel plumbing — Task 9 makes the `android` block optional in TS).
 
@@ -579,9 +587,11 @@ git commit -m "feat(android): user-cancel intent; notification defaults + auto c
 ### Task 4: Android `getAllUploads()`
 
 **Files:**
+
 - Modify: `android/src/main/java/com/vydia/RNUploader/UploaderModule.kt` (startUpload + new method)
 
 **Interfaces:**
+
 - Consumes: WorkManager `getWorkInfosByTag` (verified: returns work in all states; finished records are pruned eventually, so the journal — not this call — is the source of truth for terminal outcomes).
 - Produces: React method `getAllUploads(promise)` resolving `[{ id: string, state: 'pending'|'running'|'completed'|'error'|'cancelled' }]`; work requests tagged `"RNFileUploaderId:<uploadId>"`.
 
@@ -664,6 +674,7 @@ git commit -m "feat(android): getAllUploads via id-tagged WorkManager query"
 > already builds Swift under static linkage and runs new arch, and Dylan will own this. So
 > Tasks 5–8 below are superseded — the Obj-C code blocks remain only as a behavior reference
 > for what the Swift must reproduce. The rewrite:
+>
 > - `RNFileUploader.swift` — `@objc(VydiaRNFileUploader)` class : `RCTEventEmitter`, the two
 >   background `URLSession`s, the delegate, all exported methods, classification, throttle,
 >   bg-relaunch handler. `RNFileUploader.m` — ~30-line `RCT_EXTERN_MODULE`/`RCT_EXTERN_METHOD`
@@ -685,6 +696,7 @@ git commit -m "feat(android): getAllUploads via id-tagged WorkManager query"
 ### Task 5: iOS `RNBGUEventJournal` + journal wiring
 
 **Files:**
+
 - Create: `ios/RNBGUEventJournal.h`
 - Create: `ios/RNBGUEventJournal.m`
 - Create: `ios/RNBGUTaskMap.h`
@@ -692,6 +704,7 @@ git commit -m "feat(android): getAllUploads via id-tagged WorkManager query"
 - Modify: `ios/VydiaRNFileUploader.m:369-399` (didCompleteWithError) and `startUpload`
 
 **Interfaces:**
+
 - Consumes: nothing new.
 - Produces: `+[RNBGUEventJournal append:]` (takes `NSDictionary` containing `eventId`), `+[RNBGUEventJournal unacknowledged]` → `NSArray<NSDictionary *>`, `+[RNBGUEventJournal ack:]`; `RNBGUTaskMap` persisted `sessionId:taskIdentifier → {id, acceptStatus}` sidecar (`setMeta:forKey:`, `metaForKey:`, `removeKey:`); uploader helpers `-taskMapKeyFor:task:`, `-uploadIdFor:task:`, `-acceptStatusFor:task:`; `didCompleteWithError` classifies (2xx/acceptStatus → completed, other HTTP → error with `errorKind: http`, transport → `errorKind: network`) and journals before emitting; completed events gain `eventId` + `responseHeaders`; cancelled events gain `cancelReason`. Tasks 6 and 8 use the helpers; Task 6 exports the journal to JS.
 
@@ -1058,9 +1071,11 @@ git commit -m "feat(ios): journal terminal events; persisted task map; response 
 ### Task 6: iOS `getUnacknowledgedEvents` / `ackEvents` / `getAllUploads` exports
 
 **Files:**
+
 - Modify: `ios/VydiaRNFileUploader.m` (new RCT_EXPORT_METHODs; extend `cancelUpload`)
 
 **Interfaces:**
+
 - Consumes: `RNBGUEventJournal` (Task 5), `_userCancelledIds` (Task 5).
 - Produces: `getUnacknowledgedEvents()`, `ackEvents(ids)`, `getAllUploads()` — same JS names as Android (Task 2/4). `getAllUploads` returns live session tasks only: `[{ id, state: 'running'|'pending', bytesSent, totalBytes }]`.
 
@@ -1154,11 +1169,13 @@ git commit -m "feat(ios): expose journal get/ack and getAllUploads; track user c
 ### Task 7: iOS background-relaunch completion handler
 
 **Files:**
+
 - Create: `ios/VydiaRNFileUploader.h`
 - Modify: `ios/VydiaRNFileUploader.m` (class extension removal + delegate method + static handler store)
 - Modify: `README.md` (AppDelegate instructions — full text in Task 10)
 
 **Interfaces:**
+
 - Consumes: nothing new.
 - Produces: `+[VydiaRNFileUploader setBackgroundSessionCompletionHandler:forIdentifier:]` for AppDelegates; `URLSessionDidFinishEventsForBackgroundURLSession:` implemented. Session identifiers in play: `ReactNativeBackgroundUpload`, `ReactNativeBackgroundUpload_WifiOnly`.
 
@@ -1238,9 +1255,11 @@ git commit -m "feat(ios): background-relaunch completion handler support"
 ### Task 8: iOS progress throttle, UUID ids, dead-code removal
 
 **Files:**
+
 - Modify: `ios/VydiaRNFileUploader.m`
 
 **Interfaces:**
+
 - Consumes: nothing new.
 - Produces: progress events throttled to 500ms per task (parity with Android); default upload ids are UUIDs; `startUpload` loses the multipart/PHAsset/appGroup branches (never functional for background use; TS types already forbid them).
 
@@ -1296,6 +1315,7 @@ Delete the `static int uploadId = 0;` declaration (line 16).
 - [ ] **Step 3: Delete dead branches**
 
 In `startUpload`:
+
 - Delete the `assets-library` copy block (lines 160–174) and the `copyAssetToFile:` method (lines 81–109) and the `#import <Photos/Photos.h>`.
 - Delete the multipart branch: the `if ([uploadType isEqualToString:@"multipart"]) { … } else { … }` collapses to the raw path only; reject non-raw types explicitly:
 
@@ -1330,11 +1350,13 @@ git commit -m "feat(ios): throttle progress, UUID ids, remove dead multipart/PHA
 ### Task 9: JS API surface + types + Jest harness
 
 **Files:**
+
 - Modify: `src/index.ts`, `src/types.ts`
 - Create: `jest.config.js`, `babel.config.js`, `src/__tests__/index.test.ts`
 - Modify: `package.json` (test script + devDeps)
 
 **Interfaces:**
+
 - Consumes: native methods from Tasks 2/4/6 (`getUnacknowledgedEvents`, `ackEvents`, `getAllUploads`).
 - Produces (public API, all additive):
 
@@ -1375,7 +1397,10 @@ Create `babel.config.js` (root; the example app has its own config and Metro rea
 
 ```js
 module.exports = {
-  presets: [['@babel/preset-env', {targets: {node: 'current'}}], '@babel/preset-typescript'],
+  presets: [
+    ['@babel/preset-env', { targets: { node: 'current' } }],
+    '@babel/preset-typescript',
+  ],
 };
 ```
 
@@ -1399,14 +1424,20 @@ Create `src/__tests__/index.test.ts`:
 // start with "mock" — do not rename these.
 const mockStartUpload = jest.fn(async () => 'id-1');
 const mockGetUnacknowledgedEvents = jest.fn(async () => [
-  {eventId: 'e1', id: 'u1', type: 'completed', timestamp: 1, responseCode: 200},
+  {
+    eventId: 'e1',
+    id: 'u1',
+    type: 'completed',
+    timestamp: 1,
+    responseCode: 200,
+  },
 ]);
 const mockAckEvents = jest.fn(async () => true);
-const mockGetAllUploads = jest.fn(async () => [{id: 'u1', state: 'running'}]);
+const mockGetAllUploads = jest.fn(async () => [{ id: 'u1', state: 'running' }]);
 
 jest.mock('react-native', () => ({
-  Platform: {OS: 'ios'},
-  DeviceEventEmitter: {addListener: jest.fn()},
+  Platform: { OS: 'ios' },
+  DeviceEventEmitter: { addListener: jest.fn() },
   NativeModules: {
     VydiaRNFileUploader: {
       addListener: jest.fn(),
@@ -1451,7 +1482,7 @@ describe('journal + query API', () => {
       },
     });
     expect(mockStartUpload).toHaveBeenCalledWith(
-      expect.objectContaining({path: 'file:///tmp/f.bin'}),
+      expect.objectContaining({ path: 'file:///tmp/f.bin' }),
     );
   });
 });
@@ -1548,7 +1579,8 @@ const ackEvents = (eventIds: string[]): Promise<boolean> =>
  * Uploads the OS still knows about. On iOS this is live session tasks only;
  * terminal outcomes come from getUnacknowledgedEvents, not from here.
  */
-const getAllUploads = (): Promise<UploadSnapshot[]> => NativeModule.getAllUploads();
+const getAllUploads = (): Promise<UploadSnapshot[]> =>
+  NativeModule.getAllUploads();
 ```
 
 Import the new types, and replace the default export with:
@@ -1583,9 +1615,11 @@ git commit -m "feat(js): journal get/ack, getAllUploads, typed errors, acceptSta
 ### Task 10: Packaging, CI, README, CHANGELOG
 
 **Files:**
+
 - Modify: `package.json`, `.github/workflows/node.yml`, `README.md`, `CHANGELOG.md`
 
 **Interfaces:**
+
 - Consumes: everything prior.
 - Produces: v7.6.0; CI runs lint + jest + android unit tests + a `lib/` drift check.
 
@@ -1598,45 +1632,47 @@ In `package.json`: set `"version": "8.0.0"`. Delete the committed `lib/` directo
 Replace the `node-lint-tests` job steps in `.github/workflows/node.yml` after "install node_modules" with:
 
 ```yaml
-    - name: node lint
-      run: yarn lint:ci
+- name: node lint
+  run: yarn lint:ci
 
-    - name: js tests
-      run: yarn test
+- name: js tests
+  run: yarn test
 
-    - name: typecheck
-      run: yarn typecheck
+- name: typecheck
+  run: yarn typecheck
 
-    - name: setup java
-      uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: 17
+- name: setup java
+  uses: actions/setup-java@v4
+  with:
+    distribution: temurin
+    java-version: 17
 
-    - name: android unit tests
-      run: |
-        cd example/RNBGUExample/android
-        ./gradlew :react-native-background-upload:testDebugUnitTest
+- name: android unit tests
+  run: |
+    cd example/RNBGUExample/android
+    ./gradlew :react-native-background-upload:testDebugUnitTest
 ```
 
 - [ ] **Step 3: README**
 
 Make these edits (keep the rest):
+
 - Intro: replace "on Android it uses CoroutineWorker and Ktor" with "on Android it uses WorkManager (CoroutineWorker) and OkHttp".
 - Delete the "Multipart Uploads — COMING SOON" section, the `useUtf8Charset` row, the `field`/`parameters`/`appGroup` rows, and the stale `notification` object table. Replace the notification table with:
 
 ```markdown
 ### `android` options (required)
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `notificationChannel` | string | Yes | Existing notification channel id (create it with notifee or similar before uploading) |
-| `notificationId` | string | Yes | Stable id for the progress notification |
-| `notificationTitle` | string | Yes | Title while uploading |
-| `notificationTitleNoWifi` | string | Yes | Title while waiting for wifi (`wifiOnly: true`) |
-| `notificationTitleNoInternet` | string | Yes | Title while waiting for connectivity |
-| `maxRetries` | number | No (default 5) | Retry budget for non-network errors |
+| Name                          | Type   | Required       | Description                                                                           |
+| ----------------------------- | ------ | -------------- | ------------------------------------------------------------------------------------- |
+| `notificationChannel`         | string | Yes            | Existing notification channel id (create it with notifee or similar before uploading) |
+| `notificationId`              | string | Yes            | Stable id for the progress notification                                               |
+| `notificationTitle`           | string | Yes            | Title while uploading                                                                 |
+| `notificationTitleNoWifi`     | string | Yes            | Title while waiting for wifi (`wifiOnly: true`)                                       |
+| `notificationTitleNoInternet` | string | Yes            | Title while waiting for connectivity                                                  |
+| `maxRetries`                  | number | No (default 5) | Retry budget for non-network errors                                                   |
 ```
+
 - Add an **"iOS Setup (AppDelegate)"** section:
 
 ````markdown
@@ -1663,7 +1699,7 @@ handleEventsForBackgroundURLSession:(NSString *)identifier
 ## Reliable delivery (v7.6+)
 
 Terminal events (`completed` / `error` / `cancelled`) are journaled natively
-*before* being emitted, so they survive app death, JS reloads, and background
+_before_ being emitted, so they survive app death, JS reloads, and background
 relaunches. Events stay in the journal until you acknowledge them.
 
 On every app start:
@@ -1681,6 +1717,7 @@ const live = await Upload.getAllUploads();
 ```
 
 Notes:
+
 - **Breaking in v8:** `completed` fires only for 2xx (plus any per-request `acceptStatus`
   codes). Other HTTP responses emit `error` with `errorKind: 'http'` and the full
   response (`responseCode`, `responseBody`, `responseHeaders`) attached.
@@ -1704,6 +1741,7 @@ Prepend to `CHANGELOG.md`:
 ## 8.0.0
 
 Breaking:
+
 - `completed` now fires only for 2xx responses (plus per-request `acceptStatus` codes,
   e.g. `acceptStatus: [409]`). Other HTTP responses emit `error` with
   `errorKind: 'http'` and the full response attached.
@@ -1714,6 +1752,7 @@ Breaking:
   code paths. Android: removed unexposed `stopAllUploads`.
 
 Added:
+
 - Native durable event journal: `getUnacknowledgedEvents()` / `ackEvents(ids)` — terminal
   events survive app death and JS reloads (at-least-once delivery).
 - `getAllUploads()` on both platforms.
@@ -1740,9 +1779,11 @@ git tag v8.0.0   # after PR merge, not on the branch
 ### Task 11: On-device E2E verification (manual checklist)
 
 **Files:**
+
 - Modify: `example/RNBGUExample/App.tsx` (debug buttons)
 
 **Interfaces:**
+
 - Consumes: the full new API.
 - Produces: a verified release. **Do not mark this plan complete without this task — the whole point is behavior when the app dies, which only devices can prove.**
 
@@ -1780,16 +1821,16 @@ Start `example/server` (`yarn --cwd example/server start`), point `UPLOAD_URL` a
 
 - [ ] **Step 3: Death tests**
 
-| # | Scenario | Steps | Expected |
-|---|---|---|---|
-| 1 | Android force-stop mid-upload | Start big upload → App Info → Force stop → relaunch | WorkManager re-runs; after completion, journal has `completed` (dedupe by id if two entries) |
-| 2 | Android JS-dead completion | Start upload → immediately background the app → wait for completion notification → open app | Journal contains the `completed` event even though no live event fired |
-| 3 | iOS suspend | Start big upload → home button → wait → reopen | Upload continued (background session); completion journaled + emitted on resume |
-| 4 | iOS force-quit | Start big upload → swipe-kill → relaunch | `cancelled` event with `cancelReason: 'system'` in journal (iOS cancels background tasks on force-quit) |
-| 5 | iOS terminated-by-system relaunch | Simulate: `xcrun simctl` can't force this reliably — use a real device, start upload, trigger memory pressure or wait for system termination, or verify via the AppDelegate handler being called (add a breakpoint/log) | Journal has `completed`; AppDelegate handler invoked |
-| 6 | User cancel (both) | Start upload → Cancel button | `cancelled` with `cancelReason: 'user'` in journal and live event |
-| 7 | HTTP error (both) | Point UPLOAD_URL at a 404 route | `error` with `errorKind: 'http'`, `responseCode: 404`, body attached — live event AND journal. Repeat with `acceptStatus: [404]` → `completed` |
-| 8 | Progress throttle (iOS) | Big file, watch console | ≤ ~2 progress logs/sec |
+| #   | Scenario                          | Steps                                                                                                                                                                                                                   | Expected                                                                                                                                       |
+| --- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Android force-stop mid-upload     | Start big upload → App Info → Force stop → relaunch                                                                                                                                                                     | WorkManager re-runs; after completion, journal has `completed` (dedupe by id if two entries)                                                   |
+| 2   | Android JS-dead completion        | Start upload → immediately background the app → wait for completion notification → open app                                                                                                                             | Journal contains the `completed` event even though no live event fired                                                                         |
+| 3   | iOS suspend                       | Start big upload → home button → wait → reopen                                                                                                                                                                          | Upload continued (background session); completion journaled + emitted on resume                                                                |
+| 4   | iOS force-quit                    | Start big upload → swipe-kill → relaunch                                                                                                                                                                                | `cancelled` event with `cancelReason: 'system'` in journal (iOS cancels background tasks on force-quit)                                        |
+| 5   | iOS terminated-by-system relaunch | Simulate: `xcrun simctl` can't force this reliably — use a real device, start upload, trigger memory pressure or wait for system termination, or verify via the AppDelegate handler being called (add a breakpoint/log) | Journal has `completed`; AppDelegate handler invoked                                                                                           |
+| 6   | User cancel (both)                | Start upload → Cancel button                                                                                                                                                                                            | `cancelled` with `cancelReason: 'user'` in journal and live event                                                                              |
+| 7   | HTTP error (both)                 | Point UPLOAD_URL at a 404 route                                                                                                                                                                                         | `error` with `errorKind: 'http'`, `responseCode: 404`, body attached — live event AND journal. Repeat with `acceptStatus: [404]` → `completed` |
+| 8   | Progress throttle (iOS)           | Big file, watch console                                                                                                                                                                                                 | ≤ ~2 progress logs/sec                                                                                                                         |
 
 For every death scenario (rows 1–5), additionally assert: the journal entry's `id` equals the upload id `startUpload` returned before the kill. This validates the `RNBGUTaskMap` fallback on iOS (where `taskDescription` persistence is not guaranteed by Apple) and the id-tag round-trip on Android.
 
@@ -1807,6 +1848,7 @@ git commit -m "test: journal debug buttons + e2e verification results"
 ## After Phase 0: Diana adoption (separate plan, diana repo)
 
 Not part of this plan — listed so the payoff is explicit. Once Diana pins v8.0.0:
+
 1. On `main.initialize`: `getUnacknowledgedEvents()` → feed each into the existing completed/error/cancelled listener logic → `ackEvents`. Replaces the blind `app-killed` marking (`fileTransfers/slice/index.ts:372-392`) with real outcomes.
 2. Use `cancelReason` to delete the user-cancel inference (`slice/index.ts:320-349`).
 3. `getAllUploads()` replaces the iOS `getUploadStatus` pre-start dedupe and most of `uploadRecoveryEpics`' server reconciliation.
@@ -1821,7 +1863,7 @@ Not part of this plan — listed so the payoff is explicit. Once Diana pins v8.0
 - **Phase 2 — chains/groups/chunked uploads:** `chain({id, steps})` persisted and auto-resumed (replaces diana#8782's plumbing), groups with aggregate status, and chunked multipart uploads moved into the library. (The `completed`=2xx-only break originally slated for a later v8 ships in Phase 0 instead.)
 
   **Chunked-upload design (validated 2026-07-23 against Diana + backend; motivated by DIANA-H09 / RAD-12777; details in `.claude/work/.../14-chunking-in-library-verdict.md`).** Verdict: move the chunk transport into the library, keep the OpenSpace server contract in a consumer-supplied protocol adapter. The transport is already generic in Diana (`utils/fileTransfer/chunk.ts` has zero OpenSpace knowledge, reused by capture/OSTR/lidar), and the server contract is bespoke (not standard S3/tus), so it must be pluggable.
-  - **Library owns:** the native chunker (today it lives in the Diana *app* — `ios/FileSystem/FileSystem.swift`, `FileSystemModule.kt`; must be native for multi-GB files, so relocate it into the library's native layer); deterministic ≥8MB/≤20MB splitting (determinism required for positional resume); Content-Range/partNum PUT loop (parts may go concurrently/any order); retry/backoff; resume by diffing server progress; completion detection; and **payload storage + lifecycle** — own source+chunks in the library's own dir until all parts are server-confirmed, then delete (Diana can't prune them → kills DIANA-H09). Lazy per-part chunking caps disk at ~1 chunk vs today's 2× peak. Source-delete stays opt-in (lidar keeps its canonical source).
+  - **Library owns:** the native chunker (today it lives in the Diana _app_ — `ios/FileSystem/FileSystem.swift`, `FileSystemModule.kt`; must be native for multi-GB files, so relocate it into the library's native layer); deterministic ≥8MB/≤20MB splitting (determinism required for positional resume); Content-Range/partNum PUT loop (parts may go concurrently/any order); retry/backoff; resume by diffing server progress; completion detection; and **payload storage + lifecycle** — own source+chunks in the library's own dir until all parts are server-confirmed, then delete (Diana can't prune them → kills DIANA-H09). Lazy per-part chunking caps disk at ~1 chunk vs today's 2× peak. Source-delete stays opt-in (lidar keeps its canonical source).
   - **Consumer supplies (4-hook adapter):** (1) `partRequest(index, range, total) → {url, method, headers}` incl. Content-Range (`start-end/total`, no `bytes ` prefix) and per-part `acceptStatus: [409]` (re-PUT of a completed part returns 409 = success — ties to the Phase 0 acceptStatus primitive); (2) `create/metadata(numParts) → request` (no explicit finalize endpoint exists); (3) `completedParts() → number[]` from the server progress endpoint; (4) `authorize(request)` send-time token injection. Session/match (capture grouping) and publish-observation stay in Diana.
   - **Why it matters:** the server never force-completes — one missing part means the capture is never published, forever. Library-owned payload + reliable resume makes the client actually drive all N parts home, which is the structural fix for the DIANA-H09 class.
 
@@ -1834,6 +1876,7 @@ The fork has exactly one consumer (Diana) and a dead upstream, so this is not a 
 **Stay in this repo through Phase 0** regardless: the changes are additive to a native core that already works in production, history stays bisectable against the code being fixed, and Diana's git-tag pin means zero migration cost.
 
 **The decision point is the Phase 1 boundary**, and the trigger conditions for "new library" are:
+
 1. ~~The Task 0 spike says WRAP~~ — resolved 2026-07-22: verdict was BUILD (see Task 0), so this trigger is off the table for now. It would only reopen if a future library ships durable Android uploads + completion journaling.
 2. Phase 1 makes the TransferQueue the primary public API — at that point the queue (~2,000+ lines of new TS) dwarfs the ~1,200 lines of native code, the old surface is a compat shim, and a clean `@openspacelabs/`-scoped package drops real liabilities: the `react-native-background-upload` name shadows a dead npm package (accidental `npm install` fetches Vydia's abandoned code), the native module is still named `VydiaRNFileUploader`, and the repo URL in package.json still points at Vydia.
 3. A new-architecture (TurboModule/Nitro) rewrite becomes necessary for RN upgrades — if native must be rewritten anyway, rewrite it under the new name.
