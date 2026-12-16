@@ -86,7 +86,7 @@
     "prettier": "3.10.2",
     "react": "19.2.3",
     "react-native": "0.84.1",
-    "semantic-release": "^15.13.31",
+    "semantic-release": "^19.0.3",
     "typescript": "^5.9.3"
   },
   "release": {
