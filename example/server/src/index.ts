@@ -54,7 +54,8 @@ type Upload = {
 const uploads = new Map<string, Upload>();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const md5 = (data: Buffer) => crypto.createHash('md5').update(data).digest('hex');
+const md5 = (data: Buffer) =>
+  crypto.createHash('md5').update(data).digest('hex');
 const time = () => new Date().toISOString().slice(11, 23);
 
 const readBody = (req: express.Request): Promise<Buffer> =>
@@ -87,7 +88,9 @@ const describeMultipart = async (req: express.Request, body: Buffer) => {
       // formidable reports a typed part with no filename as a file. Print
       // a small one in full, because it is a string part such as JSON.
       const value =
-        !f.originalFilename && data.length <= 500 ? ` value=${data.toString('utf8')}` : '';
+        !f.originalFilename && data.length <= 500
+          ? ` value=${data.toString('utf8')}`
+          : '';
       out.push(
         `file ${name} filename=${f.originalFilename} type=${f.mimetype} ` +
           `bytes=${data.length} md5=${md5(data)}${value}`,
@@ -237,7 +240,9 @@ app.all('*', async (req, res) => {
   } else if (mode === 'big') {
     res.status(status).json({ ok: true, pad: 'x'.repeat(1_200_000) });
   } else {
-    res.status(status).json({ ok: status < 300, status, bytes: body.length, md5: md5(body) });
+    res
+      .status(status)
+      .json({ ok: status < 300, status, bytes: body.length, md5: md5(body) });
   }
 });
 
@@ -249,5 +254,7 @@ app.listen(PORT, () => {
   console.log(`RNBGU test server on http://localhost:${PORT}`);
   console.log(`LAN: ${addresses.join(' ') || 'none'}`);
   console.log(`Host name: http://${os.hostname()}:${PORT}`);
-  console.log(`AUTH_TOKEN="${AUTH_TOKEN}" SLOW_MS=${SLOW_MS} SLOW_AUTH_MS=${SLOW_AUTH_MS}`);
+  console.log(
+    `AUTH_TOKEN="${AUTH_TOKEN}" SLOW_MS=${SLOW_MS} SLOW_AUTH_MS=${SLOW_AUTH_MS}`,
+  );
 });

@@ -66,9 +66,9 @@ Each patch is kept as its own commit on top of the upstream base, rather than
 squashed in. That keeps it reviewable, lets it be offered upstream as a pull
 request, and lets it be dropped cleanly if upstream accepts an equivalent fix.
 
-| Patch | Since | Why |
-| --- | --- | --- |
-| Sweep staged bodies no entry claims at iOS relaunch | `v11.0.1-sm.1` | A kill between staging a chunked upload's body and committing its entry left a full-size file in the app's container that nothing would ever reclaim. |
+| Patch                                                                          | Since          | Why                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sweep staged bodies no entry claims at iOS relaunch                            | `v11.0.1-sm.1` | A kill between staging a chunked upload's body and committing its entry left a full-size file in the app's container that nothing would ever reclaim.                                               |
 | Android: socket timeouts a slow link survives; foreground quota denial covered | `v11.0.1-sm.2` | OkHttp's 10 s read timeout failed every part of a large upload on a throttled link, and each part restarted forever. Those retries then used up Android 15's daily `dataSync` foreground allowance. |
 
 "Since" is the tag a patch first shipped in. Both are carried forward onto every
@@ -185,21 +185,21 @@ meaning is in the URL, may also set none.
 A field outside this table makes `mutate()` reject and name the field, because
 TypeScript does not flag a misspelled key on an inferred arrow return.
 
-| Field | Notes |
-| --- | --- |
-| `url` | Required unless `parts` is set. |
-| `method` | `POST` (default), `PUT`, `PATCH`, `DELETE`, `GET`. With `parts` it applies to every part. |
-| `headers` | Merged over `configure().headers()`, names matched without regard to case. Every chunked part inherits the result. |
-| `data` | JSON body. Any JSON-serializable value. `null` sends the JSON body `null`; omit `data` for no body. |
-| `form` | `multipart/form-data`: `[{ name, contentType, string }]` or `[{ name, contentType, path, fileName? }]`. File parts are copied. |
-| `file` | Whole file body. Copied. Moved when `parts` is set. |
-| `parts` | Chunked over `file`: `[{ url, headers?, range: { start, end } }]`, bytes, end exclusive, tiling the file from 0. |
-| `accept` | Non-2xx responses to treat as success: `[{ status, bodyIncludes? }]`. |
-| `expiresAt` | Epoch ms. Default now + `lifetimeMs` (14 days). Past it: `error` with `errorKind: 'expired'`. |
-| `retry` | Per-request override of the `configure()` retry defaults. |
-| `wifiOnly` | `true` waits for Wi-Fi before each attempt; `false` never waits. Overrides `setWifiOnly()` for this entry. Omit it to follow `setWifiOnly()`, including later toggles. |
-| `priority` | `'high'` or `'normal'` (default). On Android at most 4 requests transmit at once, and one of those slots is kept for `'high'`. Normal requests can use only the other 3, so a high-priority request, such as a small JSON POST that creates a session, gets a slot without waiting behind a backlog of file parts. It can still wait when other high-priority requests hold every slot. iOS ignores it for now. |
-| `android` | `{ noNotification?: boolean }`. See Silent uploads. |
+| Field       | Notes                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`       | Required unless `parts` is set.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `method`    | `POST` (default), `PUT`, `PATCH`, `DELETE`, `GET`. With `parts` it applies to every part.                                                                                                                                                                                                                                                                                                                       |
+| `headers`   | Merged over `configure().headers()`, names matched without regard to case. Every chunked part inherits the result.                                                                                                                                                                                                                                                                                              |
+| `data`      | JSON body. Any JSON-serializable value. `null` sends the JSON body `null`; omit `data` for no body.                                                                                                                                                                                                                                                                                                             |
+| `form`      | `multipart/form-data`: `[{ name, contentType, string }]` or `[{ name, contentType, path, fileName? }]`. File parts are copied.                                                                                                                                                                                                                                                                                  |
+| `file`      | Whole file body. Copied. Moved when `parts` is set.                                                                                                                                                                                                                                                                                                                                                             |
+| `parts`     | Chunked over `file`: `[{ url, headers?, range: { start, end } }]`, bytes, end exclusive, tiling the file from 0.                                                                                                                                                                                                                                                                                                |
+| `accept`    | Non-2xx responses to treat as success: `[{ status, bodyIncludes? }]`.                                                                                                                                                                                                                                                                                                                                           |
+| `expiresAt` | Epoch ms. Default now + `lifetimeMs` (14 days). Past it: `error` with `errorKind: 'expired'`.                                                                                                                                                                                                                                                                                                                   |
+| `retry`     | Per-request override of the `configure()` retry defaults.                                                                                                                                                                                                                                                                                                                                                       |
+| `wifiOnly`  | `true` waits for Wi-Fi before each attempt; `false` never waits. Overrides `setWifiOnly()` for this entry. Omit it to follow `setWifiOnly()`, including later toggles.                                                                                                                                                                                                                                          |
+| `priority`  | `'high'` or `'normal'` (default). On Android at most 4 requests transmit at once, and one of those slots is kept for `'high'`. Normal requests can use only the other 3, so a high-priority request, such as a small JSON POST that creates a session, gets a slot without waiting behind a backlog of file parts. It can still wait when other high-priority requests hold every slot. iOS ignores it for now. |
+| `android`   | `{ noNotification?: boolean }`. See Silent uploads.                                                                                                                                                                                                                                                                                                                                                             |
 
 `vars` and `data` cross to native as JSON strings, and native parses them.
 React Native on iOS drops object keys whose value is `null`, so a string is
@@ -218,7 +218,10 @@ type CaptureFileVars = { path: string; size: number; uploadId: string };
 const captureFile = uploads.define({
   key: 'capture.file',
   request: ({ path, size, uploadId }: CaptureFileVars) => {
-    const ranges = uploads.chunkPlan(size, { min: 8 * 2 ** 20, max: 20 * 2 ** 20 });
+    const ranges = uploads.chunkPlan(size, {
+      min: 8 * 2 ** 20,
+      max: 20 * 2 ** 20,
+    });
     return {
       method: 'PUT',
       file: path, // moved into the library directory
@@ -235,7 +238,9 @@ const captureFile = uploads.define({
       retry: { terminalHttp: { exempt: [] } },
     };
   },
-  onError: (error, vars) => { /* recreate: mutate() again with new parts */ },
+  onError: (error, vars) => {
+    /* recreate: mutate() again with new parts */
+  },
 });
 ```
 
@@ -373,16 +378,16 @@ while the app was dead from being sent twice.
 
 Retry classes:
 
-| Attempt outcome | Action |
-| --- | --- |
-| 2xx, or an `accept` rule matches | settle `completed` |
-| network failure, 5xx, 408, 429 | exponential backoff (base 1 s, max 2 h, jitter 0.2) until `expiresAt` |
-| 401, 403 | park as `awaiting-auth`; resume on `updateHeaders()` |
-| other 4xx not in `retry.terminalHttp.exempt` | settle `error` with `errorKind: 'http'` |
-| 4xx in `exempt` (default `[404]`) | as transient |
-| payload missing on disk | settle `error` with `errorKind: 'file'` |
-| `expiresAt` passed | settle `error` with `errorKind: 'expired'`; bytes kept |
-| response body over 1 MB with a `response` parser | `onError` with `errorKind: 'truncated'`; the entry is `completed` |
+| Attempt outcome                                  | Action                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| 2xx, or an `accept` rule matches                 | settle `completed`                                                    |
+| network failure, 5xx, 408, 429                   | exponential backoff (base 1 s, max 2 h, jitter 0.2) until `expiresAt` |
+| 401, 403                                         | park as `awaiting-auth`; resume on `updateHeaders()`                  |
+| other 4xx not in `retry.terminalHttp.exempt`     | settle `error` with `errorKind: 'http'`                               |
+| 4xx in `exempt` (default `[404]`)                | as transient                                                          |
+| payload missing on disk                          | settle `error` with `errorKind: 'file'`                               |
+| `expiresAt` passed                               | settle `error` with `errorKind: 'expired'`; bytes kept                |
+| response body over 1 MB with a `response` parser | `onError` with `errorKind: 'truncated'`; the entry is `completed`     |
 
 Every attempt sends an `X-Request-Id` header, minted per attempt. `Meta.requestId`
 carries the last one.
@@ -401,14 +406,26 @@ type Definition<V extends object | null, T> =
       request: (vars: V) => RequestDescriptor;
       response: (raw: unknown, vars: V) => T; // JSON-parsed body, or undefined when there is none
       onSuccess?: (data: T, vars: V, meta: Meta) => void | Promise<void>;
-      onError?: (error: OutcomeError, vars: V, meta: Meta) => void | Promise<void>;
+      onError?: (
+        error: OutcomeError,
+        vars: V,
+        meta: Meta,
+      ) => void | Promise<void>;
     }
   | {
       key: string;
       request: (vars: V) => RequestDescriptor;
       response?: undefined;
-      onSuccess?: (data: RawResponse, vars: V, meta: Meta) => void | Promise<void>;
-      onError?: (error: OutcomeError, vars: V, meta: Meta) => void | Promise<void>;
+      onSuccess?: (
+        data: RawResponse,
+        vars: V,
+        meta: Meta,
+      ) => void | Promise<void>;
+      onError?: (
+        error: OutcomeError,
+        vars: V,
+        meta: Meta,
+      ) => void | Promise<void>;
     };
 ```
 
@@ -454,16 +471,17 @@ whose `request` takes no vars, call `mutate()` with no arguments; native stores
 Call one time at boot, after every `define()`. Starts replay of journaled
 outcomes. A second call updates the settings and does not replay again.
 
-| Option | Notes |
-| --- | --- |
-| `lifetimeMs` | Default `expiresAt` distance. Default 14 days. |
-| `maxVarsBytes` | Cap on the JSON length of `vars`. Default 1 MB. `mutate()` rejects above it. JS-side only. |
-| `retry` | `{ backoff?: { baseMs, maxMs, jitter }, terminalHttp?: { exempt } }`. Each of the two objects is optional, but one you give must be complete. Defaults 1 s, 2 h, 0.2, `[404]`. |
-| `headers` | `() => Record<string, string>`, called at `mutate()`. The descriptor merges over it. |
+| Option             | Notes                                                                                                                                                                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lifetimeMs`       | Default `expiresAt` distance. Default 14 days.                                                                                                                                                                                                                                                                                 |
+| `maxVarsBytes`     | Cap on the JSON length of `vars`. Default 1 MB. `mutate()` rejects above it. JS-side only.                                                                                                                                                                                                                                     |
+| `retry`            | `{ backoff?: { baseMs, maxMs, jitter }, terminalHttp?: { exempt } }`. Each of the two objects is optional, but one you give must be complete. Defaults 1 s, 2 h, 0.2, `[404]`.                                                                                                                                                 |
+| `headers`          | `() => Record<string, string>`, called at `mutate()`. The descriptor merges over it.                                                                                                                                                                                                                                           |
 | `enqueueTimeoutMs` | Default 10 s. `mutate()` rejects and warns when native enqueue has not settled by then. Enqueue includes the time to stage a copy of a `file` body and of form `path` parts, so a large file takes longer. A timeout means native did not answer, not that the request failed. A watchdog for a native bug, not a tuning knob. |
-| `android` | Notification text and identity: `notificationId/Title/TitleNoWifi/TitleNoInternet/Channel`. Persisted natively. |
+| `android`          | Notification text and identity: `notificationId/Title/TitleNoWifi/TitleNoInternet/Channel`. Persisted natively.                                                                                                                                                                                                                |
 
 ### `pause(scope?): Promise<void>` and `resume(scope?): Promise<void>`
+
 `scope` is `{ keys?: string[] }`. No scope pauses or resumes the whole queue.
 `{ keys }` pauses or resumes the entries of those definition keys, queued and
 future. An empty `keys` list changes nothing. A scope field other than `keys`,
@@ -475,8 +493,8 @@ resume of one scope does not resume an entry that the other still pauses:
 
 ```ts
 await Upload.pause({ keys: ['capture.upload'] }); // captures wait, notes run
-await Upload.pause();                             // everything waits
-await Upload.resume();                            // notes run, captures still wait
+await Upload.pause(); // everything waits
+await Upload.resume(); // notes run, captures still wait
 await Upload.resume({ keys: ['capture.upload'] }); // captures run
 ```
 
@@ -486,6 +504,7 @@ kept. A paused entry past `expiresAt` settles `error` with
 `errorKind: 'expired'` when it is resumed.
 
 ### `cancel(id): Promise<void>`
+
 A live entry settles `cancelled` with reason `user` and is forgotten after
 its ack. A settled entry is forgotten now: row, bytes, and its
 unacknowledged outcomes. An unknown id resolves and does nothing.
@@ -498,12 +517,14 @@ the journal (live entry) or the store (settled entry) cannot be written,
 again.
 
 ### `setWifiOnly(enabled): Promise<void>`
+
 The queue's Wi-Fi setting. Persisted natively. Applies to queued and future
 entries whose descriptor does not set `wifiOnly`. An entry that sets it keeps
 its own value. Both are checked before each attempt, so a toggle moves the
 queued entries that follow the setting.
 
 ### `updateHeaders(patch): Promise<void>`
+
 Merges the patch into the headers of every entry not yet forgotten and
 resumes the entries parked on `awaiting-auth`. The patch also replaces
 same-named headers a part carries. This is how a fresh token
@@ -513,6 +534,7 @@ instead of parking. Parking emits one `state` event per entry. A header name
 or value the platform HTTP client cannot send rejects with `E_INVALID`.
 
 ### `getRequests(filter?): RequestRow[]`
+
 Synchronous, from native's in-memory index, so it works offline. Returns
 every entry native has not yet forgotten: `queued`, `running`,
 `awaiting-auth`, and `paused` entries; `completed` and `cancelled` entries
@@ -532,6 +554,7 @@ uploads
 ```
 
 ### `takeDiagnostics(): Promise<Diagnostic[]>`
+
 The library's persisted diagnostic records, oldest first. Each call returns
 the records since the last call and clears them, so send them somewhere
 they can be seen, such as an error tracker, once per launch. A record is
@@ -551,25 +574,28 @@ those are due more than 24 hours out, the highest run attempt count, and how
 many queued or running entries had no run at all. iOS returns an empty list.
 
 ### `chunkPlan(sizeBytes, { min?, max? }): Array<{ start, end }>`
+
 Splits a byte count into contiguous, end-exclusive ranges: a deterministic
 greedy walk of `max`-sized chunks (default 20 MB), with a final remainder
 smaller than `min` (default 8 MB) absorbed into the previous chunk. A file
 smaller than `min` is a single chunk. Also a module export.
 
 ### `addListener(event, listener): EventSubscription`
+
 See Events. Listeners are global; every event carries the entry's `id`. Call
 `.remove()` on the result to unsubscribe.
 
 ### `android.addNotificationListener(listener)`
+
 Fires when the Android progress notification is pressed. No event data.
 
 # Events
 
-| Event | Data |
-| --- | --- |
-| `state` | A full `RequestRow`, one per transition, plus `reason: 'unhandled-key'` for an outcome whose key has no definition. A consumer's reducer is one upsert. |
-| `progress` | `{ id, bytesSent, totalBytes }`, byte-weighted across a chunked upload's parts. |
-| `attempt` | One HTTP attempt: `{ id, key, requestId, attempt, url, method, partIndex?, outcome, httpCode?, responseBody? (4 KB cap), responseBodyTruncated?, responseHeaders?, errorKind?, errorMessage?, at }`. `outcome` is `completed` for an accepted response (2xx or a matching `accept` rule). Any other HTTP response is `error` with `errorKind: 'http'`; a transport failure is `error` with its own `errorKind`. Pause, cancel, and supersede emit no attempt event. Live-only; never journaled or replayed. |
+| Event      | Data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state`    | A full `RequestRow`, one per transition, plus `reason: 'unhandled-key'` for an outcome whose key has no definition. A consumer's reducer is one upsert.                                                                                                                                                                                                                                                                                                                                                     |
+| `progress` | `{ id, bytesSent, totalBytes }`, byte-weighted across a chunked upload's parts.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `attempt`  | One HTTP attempt: `{ id, key, requestId, attempt, url, method, partIndex?, outcome, httpCode?, responseBody? (4 KB cap), responseBodyTruncated?, responseHeaders?, errorKind?, errorMessage?, at }`. `outcome` is `completed` for an accepted response (2xx or a matching `accept` rule). Any other HTTP response is `error` with `errorKind: 'http'`; a transport failure is `error` with its own `errorKind`. Pause, cancel, and supersede emit no attempt event. Live-only; never journaled or replayed. |
 
 Terminal outcomes do not appear here. They go to the definition's handlers.
 
