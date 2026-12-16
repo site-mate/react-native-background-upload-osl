@@ -80,6 +80,7 @@ and acknowledged only after the handler's promise resolves. See the README's
 the migration.
 
 Breaking:
+
 - **`startUpload` and `getAllUploads` are removed.** `define()` + `mutate()`
   replace the first; the synchronous `getRequests(filter?)` replaces the
   second.
@@ -112,6 +113,7 @@ Breaking:
   internal: a descriptor with `parts` routes to it.
 
 Added:
+
 - **`createUploadClient()`**: builds a client with its own definitions and
   settings. The default export is one client.
 - **`define({ key, request, response?, onSuccess?, onError? })`**: `vars`
@@ -173,7 +175,7 @@ Added:
   cancelled rows appear until their ack and `error` rows until `cancel()` or
   a same-id `mutate()`. `filter` is `{ key?, id? }`.
 - **`RequestRow`**: `{ id, key, vars, state, bytesSent, totalBytes, attempts,
-  updatedAt, nextAttemptAt? }`. `state` is `queued`, `running`,
+updatedAt, nextAttemptAt? }`. `state` is `queued`, `running`,
   `awaiting-auth`, `paused`, `completed`, `error`, or `cancelled`.
   `nextAttemptAt` (epoch ms) is set while an entry waits out a retry
   backoff. `attempts` counts the current generation.
@@ -213,6 +215,7 @@ Added:
   real validation and delivery run on top of it.
 
 Native:
+
 - **Android queue.** One durable store under `files/rnbgupload-chunked/`,
   one directory per entry (`entry.json` plus the staged body), written
   tmp + fsync + rename. The journal of settled outcomes moves to
@@ -267,6 +270,7 @@ Native:
   journaled when the system relaunches the app.
 
 Fixed:
+
 - iOS: a chunked part's retry backoff no longer stalls while the app is
   dead. v9 ran the cooldown on an in-process timer.
 - iOS: task-map keys whose completion never arrives are pruned at the end of
@@ -275,6 +279,7 @@ Fixed:
 ## 9.0.1
 
 Fixed:
+
 - **iOS no longer crashes when an upload's file is missing.** A background
   session raises an Objective-C exception, not an error, when it cannot read
   the file, and Swift cannot catch it. A file deleted after the caller checked
@@ -297,6 +302,7 @@ once; the library owns transport, the bytes, and resume. See the README's
 "Chunked uploads" section.
 
 Breaking:
+
 - **Listeners are global-only.** `addListener(event, uploadId, callback)` is
   gone; use `addListener(event, callback)` and discriminate on `data.id`.
 - **`acceptStatus: number[]` is replaced by `accept` rules** on all uploads:
@@ -313,8 +319,9 @@ Breaking:
   `noNotification`.
 
 Added:
+
 - **Chunked uploads**: `startUpload({ type: 'chunked', id, path,
-  parts, accept?, expiresAt, wifiOnly? })`. The library takes ownership of the
+parts, accept?, expiresAt, wifiOnly? })`. The library takes ownership of the
   file at `startUpload` and deletes it only after a `completed` event is
   acknowledged; every other terminal outcome keeps the manifest and bytes for
   resume or recreate.
@@ -325,7 +332,7 @@ Added:
   concurrent same-id calls are serialized natively, so they can never enqueue a
   duplicate task.
 - **Recreate under the same id**: calling `startUpload` with an existing id and
-  a *different* parts array replaces the parts over the owned bytes — every
+  a _different_ parts array replaces the parts over the owned bytes — every
   part resets to unsent, and the new ranges must tile the same total size.
   Accepted only while the upload is not running (stalled on a terminal error,
   expired, or cancelled); rejected while it runs. This is how a consumer
@@ -345,6 +352,7 @@ Added:
   (previously 1), with chunked parts bounded by the per-upload window of 3.
 
 Fixed:
+
 - Android jobs enqueued by a v8 build replay safely after upgrading. WorkManager
   can hand a v9 worker a job serialized by v8 (`acceptStatus`, no `accept`);
   the worker now normalizes the legacy shape instead of crashing after the file
@@ -370,6 +378,7 @@ iOS module was rewritten in Swift, and the module is a New Architecture
 TurboModule.
 
 Breaking:
+
 - **New Architecture only.** The module is now a codegen TurboModule on both
   platforms; the legacy bridge (`RCTEventEmitter` / `RCT_EXTERN_MODULE` on iOS,
   `ReactPackage` + `RCTDeviceEventEmitter` on Android) is gone, along with any
@@ -377,7 +386,7 @@ Breaking:
   New Architecture enabled, and React >= 19.
 - The iOS background-session handler moved from `RNFileUploader` to
   `RNBackgroundUpload`: `[RNBackgroundUpload setBackgroundSessionCompletionHandler:
-  forIdentifier:]`. `RNFileUploader` is now the TurboModule and is intentionally
+forIdentifier:]`. `RNFileUploader` is now the TurboModule and is intentionally
   unreachable from plain Objective-C (its generated header is Objective-C++ only).
   Update the AppDelegate snippet — see README.
 - Events are delivered through the codegen event emitters rather than
@@ -419,6 +428,7 @@ Breaking:
 - Removed the unexposed Android `stopAllUploads`.
 
 Added:
+
 - Durable native event journal: `getUnacknowledgedEvents()` / `ackEvents(ids)` —
   terminal events survive app death and JS reloads (at-least-once delivery).
 - `getAllUploads()` on both platforms.
