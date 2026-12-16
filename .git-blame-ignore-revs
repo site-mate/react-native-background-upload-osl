@@ -1,0 +1,5 @@
+# Commits that only reformatted code. git blame skips them, so it shows who wrote a line
+# Run: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Pin Prettier 3.10.2 and reformat
+ebbe565ffed918d5062f027afd1fb5042531b9cc
